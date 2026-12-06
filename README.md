@@ -25,8 +25,8 @@ workspaces and not duplicated into each `/home/coder` PVC.
   The image seeds Pi's MCP entry with the installed executable and
   `--headless --isolated --browser chromium --no-sandbox`; it does not fetch
   a newer MCP server at workspace startup. PHP inherits this setup.
-- **Agent CLIs come from the base image**, which installs Pi and Codex into
-  `/opt/agents`. This extender deliberately does not reinstall them: it is rebuilt on
+- **Agent CLIs come from the base image**, which installs Pi, Codex, and Antigravity CLI (`agy`) into
+  `/opt/agents` (plus `rex` via apt). This extender deliberately does not reinstall them: it is rebuilt on
   the same nightly schedule as the base, so a second install only added a moving part
   (and the `opencode upgrade` it carried blocked on an interactive prompt).
 - **`llmUpdate` script** in `/usr/local/bin` — see below.
@@ -39,11 +39,12 @@ Run `llmUpdate` inside the workspace shell:
 llmUpdate
 ```
 
-Codex uses the official `https://chatgpt.com/codex/install.sh` installer and Pi
-uses the official `https://pi.dev/install.sh` managed installation. Shared Coder
+Codex uses the official `https://chatgpt.com/codex/install.sh` installer, Pi
+uses the official `https://pi.dev/install.sh` managed installation, and Antigravity CLI
+(`agy`) updates its user-writable copy in `~/.local/bin/agy` via `agy update`. Shared Coder
 startup installs or migrates each CLI independently in the persistent home.
 `~/.local/bin` and `~/.pi/agent/bin` precede the image baseline on PATH.
-`llmUpdate` refreshes Codex, then calls `piUpdate` to update Pi and its extensions.
+`llmUpdate` refreshes Codex, calls `piUpdate` to update Pi and its extensions, then runs `agy update`.
 No sudo is required; profile installs survive Pod replacements.
 
 ## Using it from a project

@@ -82,16 +82,23 @@ COPY docker_build/smoke-playwright-mcp.cjs /usr/local/lib/smoke-playwright-mcp.c
 # persistent user profile, without sudo.
 COPY <<'LLMUPDATE' /usr/local/bin/llmUpdate
 #!/usr/bin/env bash
-# Refresh managed user installations of Codex and Pi.
+# Refresh managed user installations of Codex, Pi, and Antigravity CLI (agy).
 set -euo pipefail
 export PATH="${HOME}/.local/bin:${HOME}/.pi/agent/bin:${PATH}"
-mkdir -p "${HOME}/.local/share/pi"
+mkdir -p "${HOME}/.local/bin" "${HOME}/.local/share/pi"
 
 curl -fsSL --connect-timeout 10 --max-time 60 https://chatgpt.com/codex/install.sh \
   -o "${HOME}/.local/share/pi/codex-install.sh"
 CODEX_NON_INTERACTIVE=1 timeout 5m sh "${HOME}/.local/share/pi/codex-install.sh" </dev/null
 "${HOME}/.local/bin/codex" --version
 piUpdate
+if [ ! -x "${HOME}/.local/bin/agy" ] && [ -x /opt/agents/bin/agy ]; then
+  install -m 0755 /opt/agents/bin/agy "${HOME}/.local/bin/agy"
+fi
+if [ -x "${HOME}/.local/bin/agy" ]; then
+  timeout 5m "${HOME}/.local/bin/agy" update </dev/null
+  "${HOME}/.local/bin/agy" --version
+fi
 LLMUPDATE
 RUN chmod +x /usr/local/bin/llmUpdate
 
@@ -115,6 +122,8 @@ set -e
 node --version
 corepack --version
 pi --version
+agy --version
+rex version
 npx --yes playwright --version
 grep -qx browser-system-deps /etc/haakco-coder/image-capabilities
 test -d /ms-playwright
