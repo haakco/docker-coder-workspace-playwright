@@ -19,6 +19,10 @@ workspaces and not duplicated into each `/home/coder` PVC.
 - Chromium, Firefox, WebKit binaries at `/ms-playwright`
 - All OS-level browser dependencies (`--with-deps`): libnss3, libgtk-4-1,
   libasound2t64, libxkbcommon0, etc.
+- Wails v3 Linux desktop build headers (`libglib2.0-dev`, `libgtk-4-dev`,
+  `libsoup-3.0-dev`, `libwebkitgtk-6.0-dev`) so Go/Wails workspaces can run
+  root-package builds, full `golangci-lint`, and `wails3 generate bindings`
+  without per-workspace apt installs (`wails-gtk4-dev` capability)
 - `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` exported for every shell
 - `@playwright/mcp@0.0.86` installed at `/opt/playwright-mcp`, together with
   the Chrome for Testing revision required by its bundled Playwright.

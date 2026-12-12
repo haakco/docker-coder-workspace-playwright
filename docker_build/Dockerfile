@@ -102,10 +102,21 @@ fi
 LLMUPDATE
 RUN chmod +x /usr/local/bin/llmUpdate
 
+# Native build deps for the Wails v3 Linux desktop backend (GTK4 + WebKitGTK 6.0).
+# Playwright already installs the matching runtime libraries; adding the -dev
+# packages here lets workspaces (e.g. Vorrent) compile root Wails packages, run
+# full golangci-lint, and regenerate bindings without per-workspace apt installs.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libglib2.0-dev \
+      libgtk-4-dev \
+      libsoup-3.0-dev \
+      libwebkitgtk-6.0-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 # The shared project bootstrap can skip apt browser dependencies after the
 # image has installed and smoke-tested them. Browser revisions remain project-owned.
 RUN mkdir -p /etc/haakco-coder \
-    && printf '%s\n' browser-system-deps >> /etc/haakco-coder/image-capabilities
+    && printf '%s\n' browser-system-deps wails-gtk4-dev >> /etc/haakco-coder/image-capabilities
 
 RUN rm -f /etc/apt/apt.conf.d/00apt-cacher-ng
 
@@ -126,6 +137,8 @@ agy --version
 rex version
 npx --yes playwright --version
 grep -qx browser-system-deps /etc/haakco-coder/image-capabilities
+grep -qx wails-gtk4-dev /etc/haakco-coder/image-capabilities
+pkg-config --exists glib-2.0 gobject-2.0 gio-unix-2.0 gtk4 libsoup-3.0 webkitgtk-6.0
 test -d /ms-playwright
 test -n "$(ls -A /ms-playwright)"
 test -f /etc/coder-skel/.pi/agent/settings.json
