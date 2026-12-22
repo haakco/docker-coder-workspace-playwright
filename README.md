@@ -24,11 +24,13 @@ workspaces and not duplicated into each `/home/coder` PVC.
   root-package builds, full `golangci-lint`, and `wails3 generate bindings`
   without per-workspace apt installs (`wails-gtk4-dev` capability)
 - `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` exported for every shell
-- `@playwright/mcp@0.0.86` installed at `/opt/playwright-mcp`, together with
+- `@playwright/mcp` (`PLAYWRIGHT_MCP_VERSION`) installed at `/opt/playwright-mcp`, together with
   the Chrome for Testing revision required by its bundled Playwright.
   The image seeds Pi's MCP entry with the installed executable and
   `--headless --isolated --browser chromium --no-sandbox`; it does not fetch
   a newer MCP server at workspace startup. PHP inherits this setup.
+- `/opt/google/chrome/chrome` linked to the newest baked Chromium, so project configs
+  that run plain `npx @playwright/mcp@latest` find a browser.
 - **Agent CLIs come from the base image**, which installs Pi, Codex, and Antigravity CLI (`agy`) into
   `/opt/agents` (plus `rex` via apt). This extender deliberately does not reinstall them: it is rebuilt on
   the same nightly schedule as the base, so a second install only added a moving part
@@ -71,7 +73,7 @@ npx playwright test
 ## Build
 
 The build runs `node /usr/local/lib/smoke-playwright-mcp.cjs` as `coder`.
-It starts the exact image-seeded MCP command over stdio, navigates to a local
+It starts the image-seeded MCP command and the project-default launch over stdio, navigates to a local
 test page, checks its title and closes the browser. `PLAYWRIGHT_MCP_SMOKE_OK`
 includes the check duration. Missing browsers, dependencies or incompatible
 launch settings fail the build before publication.

@@ -30,7 +30,7 @@ RUN rm -f /etc/apt/apt.conf.d/00apt-cacher-ng && \
 ARG PLAYWRIGHT_VERSION=latest
 # MCP carries its own Playwright version. Install its matching browser in the
 # same build; a runtime @latest download can require a browser this image lacks.
-ARG PLAYWRIGHT_MCP_VERSION=0.0.86
+ARG PLAYWRIGHT_MCP_VERSION=0.0.88
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     PLAYWRIGHT_SKIP_BROWSER_GC=1
@@ -65,6 +65,16 @@ RUN timeout --kill-after=15s 5m \
     && chmod -R u+rwx,go+rx "${PLAYWRIGHT_BROWSERS_PATH}" \
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/* /tmp/* /root/.npm
+
+# Project .mcp.json and Codex configs run plain `npx @playwright/mcp@latest`, which
+# launches the branded `chrome` channel from this fixed path. Codex also filters
+# the environment of MCP servers, so a PLAYWRIGHT_MCP_* variable would not reach
+# them. Point the path at the newest baked Chromium, which works for any MCP version.
+RUN chrome="$(ls -d "${PLAYWRIGHT_BROWSERS_PATH}"/chromium-*/chrome-linux*/chrome | sort -V | tail -1)" \
+    && test -x "$chrome" \
+    && mkdir -p /opt/google/chrome \
+    && ln -s "$chrome" /opt/google/chrome/chrome \
+    && /opt/google/chrome/chrome --version
 
 # The base image's generic MCP entry targets branded Chrome. These images own
 # the container defaults; update both the fresh home and the persistent-home seed.

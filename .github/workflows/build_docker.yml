@@ -192,12 +192,31 @@ jobs:
           digest="$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' \
             "$RUNNER_TEMP/published-image.json")"
           registry="ghcr.ghcr-cache.svc.cluster.local:5000"
-          image="$registry/haakco/coder-workspace-playwright@$digest"
+          repository="haakco/coder-workspace-playwright"
+          image="$registry/$repository@$digest"
           echo "Warming Home GHCR cache: $image"
-          # A pull-through cache cannot accept pushes. Fetch every amd64 layer
-          # by the build's immutable digest; discard the tar without loading Docker.
+          # Fetch blobs directly: image export can stall while assembling its tar.
+          # Read the complete amd64 manifest and fail on any unsuccessful blob.
           started=$SECONDS
-          # Runners are in Home; use the existing HTTP service inside the cluster.
-          regctl --host "reg=$registry,tls=disabled" \
-            image export --platform linux/amd64 "$image" >/dev/null
-          echo "Home GHCR cache warmed in $((SECONDS - started))s: $image"
+          manifest="$(regctl --host "reg=$registry,tls=disabled" \
+            manifest get --platform linux/amd64 --format raw-body "$image")"
+          digests="$(printf '%s' "$manifest" | jq -er '.config.digest, .layers[].digest' | sort -u)"
+          blobs="$(printf '%s\n' "$digests" | grep -c .)"
+          # Retry each blob: the in-cluster registry drops some reads under load, which
+          # failed this step on 2026-12-16 after the image had already published.
+          warm_blob() {
+            for attempt in 1 2 3 4 5; do
+              if regctl --host "reg=$registry,tls=disabled" \
+                   blob get "$registry/$repository" "$1" >/dev/null 2>&1; then
+                return 0
+              fi
+              echo "blob $1 attempt $attempt failed; retrying" >&2
+              sleep $((attempt * 5))
+            done
+            echo "blob $1 could not be fetched after 5 attempts" >&2
+            return 1
+          }
+          export -f warm_blob
+          export registry repository
+          printf '%s\n' "$digests" | xargs -r -P 8 -I{} bash -c "warm_blob {}"
+          echo "Home GHCR cache warmed $blobs blobs in $((SECONDS - started))s: $image"
